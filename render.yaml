@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: project-roadmap-backend
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port 10000
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: GROQ_API_KEY
+        sync: false # Set this manually in Render dashboard
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: RATE_LIMIT
+        value: 50/hour
+      - key: MAX_TOKENS_PER_CALL
+        value: 4096
+      - key: REQUEST_TIMEOUT_SECONDS
+        value: 120
+      - key: ALLOWED_ORIGINS
+        value: "*" # Allow all origins by default in production, or restrict to Vercel URL

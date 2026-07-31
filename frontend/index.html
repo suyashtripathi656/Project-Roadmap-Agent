@@ -9,10 +9,11 @@
     <!-- CSS -->
     <link rel="stylesheet" href="css/style.css">
 
-    <!-- Config script injected by deployment environment -->
+    <!-- Config script for deployment -->
     <script>
-        // Fallback to localhost if not deployed
-        window.ROADMAP_API_URL = "http://localhost:8000";
+        // ⚠️ DEPLOYMENT: Set this to your Render backend URL (e.g., "https://project-roadmap.onrender.com")
+        // If left empty, it will default to localhost for local development.
+        window.ROADMAP_API_URL = ""; 
     </script>
 </head>
 <body>
