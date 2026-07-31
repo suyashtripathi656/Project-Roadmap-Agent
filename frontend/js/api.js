@@ -1,0 +1,128 @@
+/**
+ * api.js — SSE connection and API communication
+ *
+ * Uses fetch() + ReadableStream to handle POST-based SSE
+ * (EventSource only supports GET, so we stream manually).
+ */
+
+// Backend URL — change this to your deployed Render URL
+const API_BASE = window.ROADMAP_API_URL || 'http://localhost:8000';
+
+/**
+ * Generate a roadmap by streaming SSE events from the backend.
+ *
+ * @param {string} title - Project title
+ * @param {string} description - Project description
+ * @param {object} callbacks - Event handlers:
+ *   - onProgress(step, message)
+ *   - onClarificationQuestions(questions)
+ *   - onComplete(roadmap, markdown)
+ *   - onError(message)
+ */
+export async function generateRoadmap(title, description, skipClarify = false, callbacks) {
+    const url = `${API_BASE}/api/generate`;
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, description, skip_clarify: skipClarify }),
+        });
+
+        if (response.status === 429) {
+            const retryAfter = response.headers.get('Retry-After') || '60';
+            const retrySeconds = parseInt(retryAfter, 10);
+            callbacks.onError?.(
+                `Rate limited — please wait ${Math.ceil(retrySeconds / 60)} minute(s) before trying again.`,
+                retrySeconds
+            );
+            return;
+        }
+
+        if (!response.ok) {
+            let detail = `Server error (${response.status})`;
+            try {
+                const errBody = await response.json();
+                detail = errBody.detail || detail;
+            } catch { /* ignore parse failure */ }
+            callbacks.onError?.(detail);
+            return;
+        }
+
+        // Read the SSE stream
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+
+            // Process complete SSE events (separated by double newline)
+            const events = buffer.split('\n\n');
+            // Keep the last potentially incomplete chunk in the buffer
+            buffer = events.pop() || '';
+
+            for (const eventStr of events) {
+                if (!eventStr.trim()) continue;
+                processSSEEvent(eventStr, callbacks);
+            }
+        }
+
+        // Process any remaining data in buffer
+        if (buffer.trim()) {
+            processSSEEvent(buffer, callbacks);
+        }
+
+    } catch (err) {
+        if (err.name === 'AbortError') {
+            callbacks.onError?.('Request was cancelled.');
+        } else {
+            callbacks.onError?.(
+                'Could not connect to the server. Please check your connection and try again.'
+            );
+        }
+    }
+}
+
+/**
+ * Parse a single SSE event string and dispatch to callbacks.
+ */
+function processSSEEvent(eventStr, callbacks) {
+    let eventType = 'message';
+    let data = '';
+
+    for (const line of eventStr.split('\n')) {
+        if (line.startsWith('event: ')) {
+            eventType = line.slice(7).trim();
+        } else if (line.startsWith('data: ')) {
+            data = line.slice(6);
+        }
+    }
+
+    if (!data) return;
+
+    let parsed;
+    try {
+        parsed = JSON.parse(data);
+    } catch {
+        return;
+    }
+
+    switch (eventType) {
+        case 'progress':
+            callbacks.onProgress?.(parsed.step, parsed.message);
+            break;
+        case 'clarification_questions':
+            callbacks.onClarificationQuestions?.(parsed.questions);
+            break;
+        case 'complete':
+            callbacks.onComplete?.(parsed.roadmap, parsed.markdown);
+            break;
+        case 'error':
+            callbacks.onError?.(parsed.message);
+            break;
+    }
+}
