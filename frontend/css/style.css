@@ -761,10 +761,65 @@ body::before {
 
 /* ── Footer ────────────────────────────────────────────────────────── */
 .footer {
-    text-align: center;
     padding: 3rem 0 2rem;
     color: var(--text-muted);
     font-size: 0.8125rem;
+}
+
+.footer__content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+}
+
+.footer__author {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-subtle);
+    border-radius: 100px;
+    transition: all var(--transition-base);
+}
+
+.footer__author:hover {
+    border-color: var(--border-accent);
+    background: var(--bg-glass-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.footer__photo {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent-purple);
+}
+
+.footer__author-info {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.footer__author-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.footer__author-edu {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 0.125rem;
+}
+
+.footer__meta {
+    text-align: center;
 }
 
 .footer a {
