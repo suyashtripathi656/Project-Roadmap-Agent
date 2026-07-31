@@ -45,7 +45,11 @@ async def _run_agent_stream(
     observation in a thread pool via asyncio.to_thread.
     """
     # Import here to avoid circular imports & allow lazy loading
-    from agent.graph import roadmap_graph
+    try:
+        from agent.graph import roadmap_graph
+    except Exception as e:
+        yield _sse_event("error", {"message": f"Failed to load agent: {e!s}"})
+        return
 
     # Step-label mapping for user-friendly progress messages
     step_labels = {
@@ -80,8 +84,17 @@ async def _run_agent_stream(
             "message": "Starting roadmap generation...",
         })
 
-        # Run the graph in a thread to keep the async SSE stream alive
-        chunks = await asyncio.to_thread(run_stream)
+        # Run the graph in a thread WITH a timeout
+        try:
+            chunks = await asyncio.wait_for(
+                asyncio.to_thread(run_stream),
+                timeout=_TIMEOUT,
+            )
+        except asyncio.TimeoutError:
+            yield _sse_event("error", {
+                "message": f"Request timed out after {_TIMEOUT} seconds. The server may be under heavy load. Please try again.",
+            })
+            return
 
         # Process results and emit SSE events
         final_state = {}
