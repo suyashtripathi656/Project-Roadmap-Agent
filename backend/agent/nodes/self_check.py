@@ -6,7 +6,7 @@ import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from agent.llm import get_llm
+from agent.llm import invoke_with_fallback
 from agent.state import RoadmapState
 
 _SYSTEM_PROMPT = """\
@@ -52,7 +52,7 @@ def self_check(state: RoadmapState) -> dict:
     If problems are found and we haven't hit the revision cap,
     sets revision_needed=True with specific feedback for the decompose node.
     """
-    model = get_llm(max_tokens=1024, temperature=0)
+    llm_kwargs = {"max_tokens": 1024, "temperature": 0}
 
     roadmap = state.get("roadmap", {})
     metadata = state.get("project_metadata", {})
@@ -69,7 +69,7 @@ def self_check(state: RoadmapState) -> dict:
         HumanMessage(content=context),
     ]
 
-    response = model.invoke(messages)
+    response = invoke_with_fallback(messages, **llm_kwargs)
     text = response.content.strip()
 
     try:

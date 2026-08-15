@@ -7,7 +7,7 @@ import os
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from agent.llm import get_llm
+from agent.llm import invoke_with_fallback
 from agent.state import RoadmapState
 
 _SYSTEM_PROMPT = """\
@@ -73,10 +73,10 @@ def decompose(state: RoadmapState) -> dict:
     metadata, research results, and any revision feedback from a
     prior self-check iteration.
     """
-    model = get_llm(
-        max_tokens=int(os.environ.get("MAX_TOKENS_PER_CALL", "4096")),
-        temperature=0.3,
-    )
+    llm_kwargs = {
+        "max_tokens": int(os.environ.get("MAX_TOKENS_PER_CALL", "4096")),
+        "temperature": 0.3,
+    }
 
     # Build the context block
     metadata = state.get("project_metadata", {})
@@ -102,7 +102,7 @@ def decompose(state: RoadmapState) -> dict:
         HumanMessage(content=context),
     ]
 
-    response = model.invoke(messages)
+    response = invoke_with_fallback(messages, **llm_kwargs)
     text = response.content.strip()
 
     # Try to extract JSON even if Claude wraps it in markdown fences

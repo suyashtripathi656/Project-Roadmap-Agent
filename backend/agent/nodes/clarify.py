@@ -7,7 +7,7 @@ import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from agent.llm import get_llm
+from agent.llm import invoke_with_fallback
 from agent.state import RoadmapState
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,7 @@ def clarify(state: RoadmapState) -> dict:
         }
 
     # Increase max_tokens as we are asking for multiple questions with options
-    model = get_llm(max_tokens=1024, temperature=0)
+    llm_kwargs = {"max_tokens": 1024, "temperature": 0}
 
     messages = [
         SystemMessage(content=_SYSTEM_PROMPT),
@@ -71,7 +71,7 @@ def clarify(state: RoadmapState) -> dict:
     ]
 
     try:
-        response = model.invoke(messages)
+        response = invoke_with_fallback(messages, **llm_kwargs)
         text = response.content.strip()
 
         # Remove markdown code blocks if the LLM still returns them despite instructions

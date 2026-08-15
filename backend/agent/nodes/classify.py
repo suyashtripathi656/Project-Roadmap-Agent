@@ -6,7 +6,7 @@ import json
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from agent.llm import get_llm
+from agent.llm import invoke_with_fallback
 from agent.state import RoadmapState
 
 _SYSTEM_PROMPT = """\
@@ -47,8 +47,6 @@ def classify_project(state: RoadmapState) -> dict:
     Uses the full title + description + any clarification answers
     the user may have appended to the description.
     """
-    model = get_llm(max_tokens=512, temperature=0)
-
     messages = [
         SystemMessage(content=_SYSTEM_PROMPT),
         HumanMessage(
@@ -59,7 +57,7 @@ def classify_project(state: RoadmapState) -> dict:
         ),
     ]
 
-    response = model.invoke(messages)
+    response = invoke_with_fallback(messages, max_tokens=512, temperature=0)
     text = response.content.strip()
 
     try:

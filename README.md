@@ -20,7 +20,7 @@ graph LR
     end
 
     subgraph "Groq"
-        GROQ["llama-3.3-70b-versatile"]
+        GROQ["openai/gpt-oss-120b"]
         WS["Web Search Tool"]
     end
 
@@ -62,7 +62,8 @@ cp .env.example .env
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `GROQ_API_KEY` | ✅ | — | Your Groq API key |
-| `GROQ_MODEL` | ❌ | `llama-3.3-70b-versatile` | Primary Groq model name |
+| `GROQ_MODEL` | ❌ | `openai/gpt-oss-120b` | Primary Groq model name |
+| `GROQ_MODEL_FALLBACK` | ❌ | `openai/gpt-oss-20b` | Fallback model (auto-retry on primary failure) |
 | `RATE_LIMIT` | ❌ | `10/hour` | Per-IP rate limit |
 | `MAX_TOKENS_PER_CALL` | ❌ | `4096` | Max output tokens per LLM call |
 | `REQUEST_TIMEOUT_SECONDS` | ❌ | `120` | SSE request timeout |
@@ -93,7 +94,7 @@ Open `http://localhost:5500` in your browser.
 3. Connect repo, set root directory to `backend`.
 4. Build Command: `pip install -r requirements.txt`
 5. Start Command: `uvicorn api.main:app --host 0.0.0.0 --port $PORT`
-6. Add Env Vars: `GROQ_API_KEY`, `GROQ_MODEL`, `ALLOWED_ORIGINS` (your Vercel URL), `RATE_LIMIT` (e.g. `10/hour`).
+6. Add Env Vars: `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_MODEL_FALLBACK`, `ALLOWED_ORIGINS` (your Vercel URL), `RATE_LIMIT` (e.g. `10/hour`).
 7. Deploy.
 
 ### Frontend → Vercel (Free Tier)

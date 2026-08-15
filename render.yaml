@@ -12,7 +12,9 @@ services:
       - key: GROQ_API_KEY
         sync: false # Set this manually in Render dashboard
       - key: GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-120b
+      - key: GROQ_MODEL_FALLBACK
+        value: openai/gpt-oss-20b
       - key: RATE_LIMIT
         value: 50/hour
       - key: MAX_TOKENS_PER_CALL
