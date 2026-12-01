@@ -170,7 +170,15 @@ export async function askDoubt({
         let detail = `Server error (${response.status})`;
         try {
             const errBody = await response.json();
-            detail = errBody.detail || detail;
+            if (Array.isArray(errBody.detail)) {
+                detail = errBody.detail
+                    .map(item => item?.msg || (typeof item === 'string' ? item : JSON.stringify(item)))
+                    .join('; ');
+            } else if (typeof errBody.detail === 'string') {
+                detail = errBody.detail;
+            } else if (errBody.detail) {
+                detail = JSON.stringify(errBody.detail);
+            }
         } catch { /* ignore parse failure */ }
         throw new Error(detail);
     }

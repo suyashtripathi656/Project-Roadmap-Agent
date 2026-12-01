@@ -433,7 +433,7 @@ async function handleDoubtSubmit(e) {
     }
     if (doubtSubmit) doubtSubmit.disabled = true;
 
-    appendDoubtMessage('user', question);
+    const userMsgEl = appendDoubtMessage('user', question);
     const typingEl = appendTypingIndicator();
 
     try {
@@ -442,7 +442,7 @@ async function handleDoubtSubmit(e) {
             projectTitle: currentProjectTitle,
             projectDescription: currentProjectDescription,
             roadmap: currentRoadmap,
-            history: doubtHistory,
+            history: doubtHistory.slice(-10),
         });
 
         typingEl?.remove();
@@ -451,8 +451,12 @@ async function handleDoubtSubmit(e) {
 
         doubtHistory.push({ role: 'user', content: question });
         doubtHistory.push({ role: 'assistant', content: replyText });
+        if (doubtHistory.length > 10) {
+            doubtHistory = doubtHistory.slice(-10);
+        }
     } catch (err) {
         typingEl?.remove();
+        userMsgEl?.remove();
         showDoubtError(err?.message || 'Could not get an answer right now. Please try again.');
         if (doubtInput) doubtInput.value = question;
     } finally {

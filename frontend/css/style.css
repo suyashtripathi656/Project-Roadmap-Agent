@@ -804,17 +804,34 @@ body::before {
     gap: 0.875rem;
     max-height: 420px;
     overflow-y: auto;
+    overflow-x: hidden;
     padding: 1rem;
     margin-bottom: 1rem;
     background: rgba(10, 14, 26, 0.55);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+.doubt-messages::-webkit-scrollbar {
+    width: 6px;
+}
+
+.doubt-messages::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.doubt-messages::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 3px;
 }
 
 .doubt-msg {
     display: flex;
     flex-direction: column;
     max-width: 88%;
+    min-width: 0;
 }
 
 .doubt-msg--user {
@@ -837,10 +854,12 @@ body::before {
 }
 
 .doubt-msg__bubble {
+    max-width: 100%;
     padding: 0.75rem 1rem;
     border-radius: var(--radius-md);
     font-size: 0.9rem;
     line-height: 1.55;
+    overflow-wrap: anywhere;
     word-break: break-word;
 }
 

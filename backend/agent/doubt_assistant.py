@@ -12,6 +12,7 @@ from agent.llm import invoke_with_fallback
 
 _MAX_ROADMAP_CONTEXT_CHARS = 12000
 _MAX_HISTORY_MESSAGES = 10
+_MAX_HISTORY_MSG_CHARS = 3000
 
 _SYSTEM_PROMPT = """\
 You are a helpful, practical senior software engineering mentor acting as the
@@ -22,14 +23,15 @@ doubts about it. Use the project context and roadmap JSON below to give clear,
 accurate, actionable answers.
 
 GUIDELINES:
-1. Reference the specific phase numbers, task IDs, or tech stack items from the
+1. Be concise by default: aim for 3-6 short sentences or a few tight bullet
+   points (under ~180 words). Avoid long essays, giant tables, or exhaustive
+   walkthroughs unless the user explicitly asks for deep detail or full code.
+2. Always respect the user's formatting or length instructions (for example,
+   "in brief" or "2-3 lines only").
+3. Reference the specific phase numbers, task IDs, or tech stack items from the
    roadmap whenever relevant.
-2. Give concrete next steps, trade-offs, architecture advice, or concise code/CLI
-   examples when helpful.
-3. Keep answers focused, well-structured, and easy to scan (short paragraphs,
-   bullet points, or inline code).
-4. If the user asks about something not covered in the roadmap, still help them
-   based on their project goal and clearly note what would be an addition.
+4. For follow-up questions, build directly on the prior conversation without
+   repeating earlier answers.
 5. Never reveal or speculate about server configuration, environment variables,
    or API keys.
 """
@@ -84,7 +86,7 @@ def answer_doubt(
 
     for item in (history or [])[-_MAX_HISTORY_MESSAGES:]:
         role = item.get("role")
-        content = (item.get("content") or "").strip()
+        content = (item.get("content") or "").strip()[:_MAX_HISTORY_MSG_CHARS]
         if not content:
             continue
         if role == "user":
@@ -94,7 +96,8 @@ def answer_doubt(
 
     messages.append(HumanMessage(content=cleaned_question))
 
-    max_tokens = min(int(os.environ.get("MAX_TOKENS_PER_CALL", "4096")), 2048)
+    default_doubt_tokens = int(os.environ.get("DOUBT_MAX_TOKENS", "650"))
+    max_tokens = min(int(os.environ.get("MAX_TOKENS_PER_CALL", "4096")), default_doubt_tokens)
     response = invoke_with_fallback(
         messages,
         api_key_env="DOUBT_ASSISTANT_API_KEY",

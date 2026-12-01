@@ -31,7 +31,7 @@ class GenerateRequest(BaseModel):
 
 class DoubtMessage(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(..., min_length=1, max_length=4000)
+    content: str = Field(..., min_length=1, max_length=16000)
 
 
 class DoubtRequest(BaseModel):
