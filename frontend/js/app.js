@@ -5,8 +5,8 @@
  * Handles clarification flow: result can route back to input with a banner
  */
 
-import { generateRoadmap } from './api.js';
-import { renderRoadmap } from './render.js';
+import { generateRoadmap, askDoubt } from './api.js';
+import { renderRoadmap, formatAssistantMessage } from './render.js';
 
 // ── DOM References ──────────────────────────────────────────────────
 const inputSection    = document.getElementById('section-input');
@@ -31,8 +31,19 @@ const errorMessage    = document.getElementById('error-message');
 const errorCountdown  = document.getElementById('error-countdown');
 const btnTryAgain     = document.getElementById('btn-try-again');
 
+const doubtMessages   = document.getElementById('doubt-messages');
+const doubtForm       = document.getElementById('doubt-form');
+const doubtInput      = document.getElementById('doubt-input');
+const doubtSubmit     = document.getElementById('doubt-submit');
+const doubtError      = document.getElementById('doubt-error');
+const doubtSuggestions = document.getElementById('doubt-suggestions');
+
 // ── State ───────────────────────────────────────────────────────────
 let currentRoadmap = null;
+let currentProjectTitle = '';
+let currentProjectDescription = '';
+let doubtHistory = [];
+let isAskingDoubt = false;
 let clarificationQuestions = [];
 let currentQuestionIndex = 0;
 let clarificationAnswers = [];
@@ -58,6 +69,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Form submission
     form?.addEventListener('submit', handleSubmit);
+
+    // Doubt assistant form & shortcuts
+    doubtForm?.addEventListener('submit', handleDoubtSubmit);
+    doubtInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            doubtForm?.requestSubmit();
+        }
+    });
+    doubtSuggestions?.addEventListener('click', (e) => {
+        const chip = e.target.closest('.doubt-chip');
+        if (!chip || isAskingDoubt) return;
+        const prompt = chip.getAttribute('data-prompt') || '';
+        if (prompt && doubtInput) {
+            doubtInput.value = prompt;
+            doubtForm?.requestSubmit();
+        }
+    });
 });
 
 function updateCharCount() {
@@ -166,7 +195,10 @@ async function runGenerate(skipClarify) {
 
         onComplete: (roadmap, markdown) => {
             currentRoadmap = roadmap;
+            currentProjectTitle = title;
+            currentProjectDescription = description;
             renderRoadmap(resultContainer, roadmap);
+            initDoubtAssistant(roadmap);
             showState('result');
             submitBtn.disabled = false;
 
@@ -224,6 +256,9 @@ async function runGenerate(skipClarify) {
 
 function startOver() {
     currentRoadmap = null;
+    currentProjectTitle = '';
+    currentProjectDescription = '';
+    resetDoubtAssistant();
     titleInput.value = '';
     descInput.value = '';
     updateCharCount();
@@ -298,3 +333,134 @@ function escapeHtmlInline(str) {
 document.getElementById('btn-try-again')?.addEventListener('click', () => {
     showState('input');
 });
+
+// ── Doubt Assistant ─────────────────────────────────────────────────
+function resetDoubtAssistant() {
+    doubtHistory = [];
+    isAskingDoubt = false;
+    if (doubtMessages) doubtMessages.innerHTML = '';
+    if (doubtInput) {
+        doubtInput.value = '';
+        doubtInput.disabled = false;
+    }
+    if (doubtSubmit) doubtSubmit.disabled = false;
+    hideDoubtError();
+}
+
+function initDoubtAssistant(roadmap) {
+    resetDoubtAssistant();
+    const projectName = roadmap?.project_title || currentProjectTitle || 'your project';
+    appendDoubtMessage(
+        'assistant',
+        `Your roadmap for **${projectName}** is complete! Ask me any doubt about a phase, task, tech stack choice, or how to start building.`
+    );
+}
+
+function showDoubtError(msg) {
+    if (!doubtError) return;
+    doubtError.textContent = msg;
+    doubtError.classList.remove('hidden');
+}
+
+function hideDoubtError() {
+    if (!doubtError) return;
+    doubtError.textContent = '';
+    doubtError.classList.add('hidden');
+}
+
+function appendDoubtMessage(role, content) {
+    if (!doubtMessages) return null;
+
+    const msgEl = document.createElement('div');
+    msgEl.className = `doubt-msg doubt-msg--${role}`;
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'doubt-msg__label';
+    roleLabel.textContent = role === 'user' ? 'You' : 'Doubt Assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'doubt-msg__bubble';
+    if (role === 'assistant') {
+        bubble.innerHTML = formatAssistantMessage(content);
+    } else {
+        bubble.textContent = content;
+    }
+
+    msgEl.appendChild(roleLabel);
+    msgEl.appendChild(bubble);
+    doubtMessages.appendChild(msgEl);
+    doubtMessages.scrollTop = doubtMessages.scrollHeight;
+    return msgEl;
+}
+
+function appendTypingIndicator() {
+    if (!doubtMessages) return null;
+
+    const msgEl = document.createElement('div');
+    msgEl.className = 'doubt-msg doubt-msg--assistant doubt-msg--loading';
+
+    const roleLabel = document.createElement('div');
+    roleLabel.className = 'doubt-msg__label';
+    roleLabel.textContent = 'Doubt Assistant';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'doubt-msg__bubble doubt-msg__bubble--loading';
+    bubble.innerHTML = '<span class="spinner"></span><span>Thinking...</span>';
+
+    msgEl.appendChild(roleLabel);
+    msgEl.appendChild(bubble);
+    doubtMessages.appendChild(msgEl);
+    doubtMessages.scrollTop = doubtMessages.scrollHeight;
+    return msgEl;
+}
+
+async function handleDoubtSubmit(e) {
+    e.preventDefault();
+    if (isAskingDoubt || !currentRoadmap) return;
+
+    const question = doubtInput?.value.trim() || '';
+    if (question.length < 2) {
+        showDoubtError('Please type a question (at least 2 characters).');
+        doubtInput?.focus();
+        return;
+    }
+
+    hideDoubtError();
+    isAskingDoubt = true;
+    if (doubtInput) {
+        doubtInput.value = '';
+        doubtInput.disabled = true;
+    }
+    if (doubtSubmit) doubtSubmit.disabled = true;
+
+    appendDoubtMessage('user', question);
+    const typingEl = appendTypingIndicator();
+
+    try {
+        const answer = await askDoubt({
+            question,
+            projectTitle: currentProjectTitle,
+            projectDescription: currentProjectDescription,
+            roadmap: currentRoadmap,
+            history: doubtHistory,
+        });
+
+        typingEl?.remove();
+        const replyText = answer || 'I could not generate a response. Please try rephrasing your question.';
+        appendDoubtMessage('assistant', replyText);
+
+        doubtHistory.push({ role: 'user', content: question });
+        doubtHistory.push({ role: 'assistant', content: replyText });
+    } catch (err) {
+        typingEl?.remove();
+        showDoubtError(err?.message || 'Could not get an answer right now. Please try again.');
+        if (doubtInput) doubtInput.value = question;
+    } finally {
+        isAskingDoubt = false;
+        if (doubtInput) {
+            doubtInput.disabled = false;
+            doubtInput.focus();
+        }
+        if (doubtSubmit) doubtSubmit.disabled = false;
+    }
+}

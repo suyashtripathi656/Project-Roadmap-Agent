@@ -194,3 +194,29 @@ function formatType(type) {
 function formatLabel(key) {
     return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
+
+/**
+ * Safely convert plain/markdown-lite assistant text into sanitized HTML.
+ */
+export function formatAssistantMessage(text) {
+    const escaped = escapeHtml(text || '');
+    const blocks = [];
+
+    // Extract fenced code blocks first so inner formatting isn't altered
+    const withPlaceholders = escaped.replace(/```(?:\w+)?\n?([\s\S]*?)```/g, (_, code) => {
+        const idx = blocks.length;
+        blocks.push(`<pre class="doubt-code-block"><code>${code.trim()}</code></pre>`);
+        return `__CODE_BLOCK_${idx}__`;
+    });
+
+    let html = withPlaceholders
+        .replace(/`([^`\n]+)`/g, '<code class="doubt-inline-code">$1</code>')
+        .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+    blocks.forEach((block, idx) => {
+        html = html.replace(`__CODE_BLOCK_${idx}__`, block);
+    });
+
+    return html;
+}

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.rate_limiter import limiter
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _MAX_DESC_LEN = int(os.environ.get("DESCRIPTION_MAX_LENGTH", "2000"))
@@ -25,6 +27,19 @@ class GenerateRequest(BaseModel):
     title: str = Field(..., min_length=3, max_length=200)
     description: str = Field(..., min_length=10, max_length=4000)
     skip_clarify: bool = False
+
+
+class DoubtMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=4000)
+
+
+class DoubtRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=2000)
+    project_title: str = Field(default="", max_length=200)
+    project_description: str = Field(default="", max_length=4000)
+    roadmap: dict[str, Any] = Field(default_factory=dict)
+    history: list[DoubtMessage] = Field(default_factory=list, max_length=20)
 
 
 # ── SSE helper ───────────────────────────────────────────────────────────
@@ -169,6 +184,54 @@ async def generate_roadmap(body: GenerateRequest, request: Request):
             "X-Accel-Buffering": "no",  # Disable Nginx buffering
         },
     )
+
+
+@router.post("/doubt")
+@limiter.limit(os.environ.get("DOUBT_RATE_LIMIT", "60/hour"))
+async def ask_doubt(body: DoubtRequest, request: Request):
+    """Answer a user's doubt about their completed project roadmap."""
+    try:
+        from agent.doubt_assistant import answer_doubt
+    except Exception:
+        logger.exception("Failed to load doubt assistant")
+        raise HTTPException(
+            status_code=500,
+            detail="Doubt assistant is temporarily unavailable.",
+        )
+
+    history_payload = [
+        {"role": msg.role, "content": msg.content} for msg in body.history
+    ]
+
+    try:
+        answer = await asyncio.wait_for(
+            asyncio.to_thread(
+                answer_doubt,
+                question=body.question,
+                project_title=body.project_title,
+                project_description=body.project_description,
+                roadmap=body.roadmap,
+                history=history_payload,
+            ),
+            timeout=_TIMEOUT,
+        )
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail="Doubt assistant timed out. Please try again.",
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("Doubt assistant failed to generate a response")
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to reach the AI assistant right now. Please try again.",
+        )
+
+    return {"answer": answer}
 
 
 @router.get("/health")

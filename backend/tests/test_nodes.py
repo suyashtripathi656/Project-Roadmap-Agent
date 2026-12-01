@@ -146,3 +146,51 @@ def test_invoke_with_fallback_both_fail(mock_get_llm, mock_get_fallback):
 
     with pytest.raises(Exception, match="Fallback also unavailable"):
         invoke_with_fallback(["test message"], max_tokens=512)
+
+
+# --- Doubt Assistant ---
+
+@patch("agent.doubt_assistant.invoke_with_fallback")
+def test_answer_doubt_uses_context_and_history(mock_invoke, monkeypatch):
+    from agent.doubt_assistant import answer_doubt
+
+    monkeypatch.setenv("DOUBT_ASSISTANT_API_KEY", "gsk_test_dummy_key")
+    mock_invoke.return_value = MagicMock(content="Start with Phase 1 task 1.1.")
+
+    answer = answer_doubt(
+        question="How should I start Phase 1?",
+        project_title="Recipe App",
+        project_description="Share recipes online.",
+        roadmap={"project_title": "Recipe App", "phases": [{"phase_number": 1, "phase_name": "Setup"}]},
+        history=[
+            {"role": "user", "content": "What stack is used?"},
+            {"role": "assistant", "content": "FastAPI and React."},
+        ],
+    )
+
+    assert answer == "Start with Phase 1 task 1.1."
+    mock_invoke.assert_called_once()
+    call_args, call_kwargs = mock_invoke.call_args
+    messages = call_args[0]
+    assert "Recipe App" in messages[0].content
+    assert "Phase 1" in messages[-1].content
+    assert call_kwargs["api_key_env"] == "DOUBT_ASSISTANT_API_KEY"
+
+
+def test_answer_doubt_missing_key(monkeypatch):
+    from agent.doubt_assistant import answer_doubt
+
+    monkeypatch.delenv("DOUBT_ASSISTANT_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    with pytest.raises(RuntimeError, match="not configured"):
+        answer_doubt(question="How do I deploy this?")
+
+
+def test_answer_doubt_empty_question(monkeypatch):
+    from agent.doubt_assistant import answer_doubt
+
+    monkeypatch.setenv("DOUBT_ASSISTANT_API_KEY", "gsk_test_dummy_key")
+
+    with pytest.raises(ValueError, match="at least 2 characters"):
+        answer_doubt(question=" ")

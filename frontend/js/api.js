@@ -5,8 +5,11 @@
  * (EventSource only supports GET, so we stream manually).
  */
 
-// Backend URL — change this to your deployed Render URL
-const API_BASE = window.ROADMAP_API_URL || 'http://localhost:8000';
+// Backend URL — uses localhost during local development, otherwise Render URL
+const _isLocalHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+const API_BASE = _isLocalHost
+    ? 'http://localhost:8000'
+    : (window.ROADMAP_API_URL || 'http://localhost:8000');
 
 /**
  * Generate a roadmap by streaming SSE events from the backend.
@@ -125,4 +128,53 @@ function processSSEEvent(eventStr, callbacks) {
             callbacks.onError?.(parsed.message);
             break;
     }
+}
+
+/**
+ * Ask the Doubt Assistant a question about the completed roadmap.
+ *
+ * @param {object} payload
+ * @param {string} payload.question
+ * @param {string} payload.projectTitle
+ * @param {string} payload.projectDescription
+ * @param {object} payload.roadmap
+ * @param {Array<{role: string, content: string}>} payload.history
+ * @returns {Promise<string>} Assistant answer text
+ */
+export async function askDoubt({
+    question,
+    projectTitle = '',
+    projectDescription = '',
+    roadmap = {},
+    history = [],
+}) {
+    const response = await fetch(`${API_BASE}/api/doubt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            question,
+            project_title: projectTitle,
+            project_description: projectDescription,
+            roadmap,
+            history,
+        }),
+    });
+
+    if (response.status === 429) {
+        const retryAfter = response.headers.get('Retry-After') || '60';
+        const mins = Math.max(1, Math.ceil(parseInt(retryAfter, 10) / 60));
+        throw new Error(`Rate limit reached — please wait about ${mins} minute(s) and try again.`);
+    }
+
+    if (!response.ok) {
+        let detail = `Server error (${response.status})`;
+        try {
+            const errBody = await response.json();
+            detail = errBody.detail || detail;
+        } catch { /* ignore parse failure */ }
+        throw new Error(detail);
+    }
+
+    const data = await response.json();
+    return data.answer || '';
 }

@@ -28,17 +28,24 @@ _DEFAULT_MODEL = "openai/gpt-oss-120b"
 _DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b"
 
 
-def get_llm(**kwargs: Any) -> ChatGroq:
+def _resolve_api_key(api_key_env: str = "GROQ_API_KEY") -> str | None:
+    """Resolve a Groq API key from the requested env var, falling back to GROQ_API_KEY."""
+    api_key = os.environ.get(api_key_env)
+    if not api_key and api_key_env != "GROQ_API_KEY":
+        api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        logger.warning("%s (and GROQ_API_KEY) is not set. API calls will fail.", api_key_env)
+    return api_key
+
+
+def get_llm(api_key_env: str = "GROQ_API_KEY", **kwargs: Any) -> ChatGroq:
     """Return a ChatGroq instance configured from environment variables.
 
     All keyword arguments (max_tokens, temperature, etc.) are forwarded
     to the ChatGroq constructor.
     """
     model_name = os.environ.get("GROQ_MODEL", _DEFAULT_MODEL)
-    api_key = os.environ.get("GROQ_API_KEY")
-
-    if not api_key:
-        logger.warning("GROQ_API_KEY is not set. API calls will fail.")
+    api_key = _resolve_api_key(api_key_env)
 
     return ChatGroq(
         model=model_name,
@@ -47,16 +54,13 @@ def get_llm(**kwargs: Any) -> ChatGroq:
     )
 
 
-def get_fallback_llm(**kwargs: Any) -> ChatGroq:
+def get_fallback_llm(api_key_env: str = "GROQ_API_KEY", **kwargs: Any) -> ChatGroq:
     """Return a ChatGroq instance using the fallback model.
 
     Used by invoke_with_fallback() when the primary model fails.
     """
     model_name = os.environ.get("GROQ_MODEL_FALLBACK", _DEFAULT_FALLBACK_MODEL)
-    api_key = os.environ.get("GROQ_API_KEY")
-
-    if not api_key:
-        logger.warning("GROQ_API_KEY is not set. API calls will fail.")
+    api_key = _resolve_api_key(api_key_env)
 
     return ChatGroq(
         model=model_name,

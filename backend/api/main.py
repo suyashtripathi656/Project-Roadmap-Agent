@@ -7,6 +7,7 @@ Start with:  uvicorn api.main:app --reload
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -14,11 +15,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+# Load .env file before importing routes/limiter so env vars are available
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv()
+
 from api.rate_limiter import limiter
 from api.routes import router
-
-# Load .env file (for local development)
-load_dotenv()
 
 # ── App ──────────────────────────────────────────────────────────────────
 

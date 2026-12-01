@@ -128,6 +128,51 @@
                 <div id="result-content">
                     <!-- Rendered by JS -->
                 </div>
+
+                <!-- ── Doubt Assistant (shown at end of completed roadmap) ── -->
+                <div id="doubt-assistant" class="card doubt-assistant">
+                    <div class="doubt-assistant__header">
+                        <div class="doubt-assistant__title-row">
+                            <span class="doubt-assistant__badge">Roadmap Complete</span>
+                            <h3 class="doubt-assistant__title">💬 Doubt Assistant</h3>
+                        </div>
+                        <p class="doubt-assistant__subtitle">
+                            Have a question about any phase, task, tech stack choice, or how to get started? Ask below.
+                        </p>
+                    </div>
+
+                    <div id="doubt-suggestions" class="doubt-suggestions">
+                        <button type="button" class="doubt-chip" data-prompt="How should I get started with Phase 1?">
+                            How should I start Phase 1?
+                        </button>
+                        <button type="button" class="doubt-chip" data-prompt="Why was this tech stack recommended, and are there simpler alternatives?">
+                            Explain tech stack choices
+                        </button>
+                        <button type="button" class="doubt-chip" data-prompt="What are the biggest risks or bottlenecks in this roadmap?">
+                            Biggest risks &amp; bottlenecks
+                        </button>
+                    </div>
+
+                    <div id="doubt-messages" class="doubt-messages" aria-live="polite">
+                        <!-- Chat messages injected by JS -->
+                    </div>
+
+                    <div id="doubt-error" class="doubt-error hidden" role="alert"></div>
+
+                    <form id="doubt-form" class="doubt-form" novalidate>
+                        <textarea
+                            id="doubt-input"
+                            class="form-textarea doubt-form__input"
+                            placeholder="Ask any doubt about your roadmap..."
+                            rows="2"
+                            maxlength="2000"
+                            required
+                        ></textarea>
+                        <button type="submit" id="doubt-submit" class="btn-primary doubt-form__btn">
+                            Ask ✨
+                        </button>
+                    </form>
+                </div>
             </section>
 
             <!-- ── Error State ─────────────────────────────────────────────── -->
@@ -146,22 +191,6 @@
                 </div>
             </section>
         </main>
-
-        <!-- ── Footer ──────────────────────────────────────────────────────── -->
-        <footer class="footer">
-            <div class="footer__content">
-                <div class="footer__author">
-                    <img src="https://github.com/suyashtripathi656.png" alt="Suyash Tripathi" class="footer__photo" id="profile-pic" onerror="this.src='https://ui-avatars.com/api/?name=Suyash+Tripathi&background=random&color=fff&rounded=true'">
-                    <div class="footer__author-info">
-                        <span class="footer__author-name">Built by Suyash Tripathi</span>
-                        <span class="footer__author-edu">UPES Dehradun(2023-27)</span>
-                    </div>
-                </div>
-                <div class="footer__meta">
-                    Powered by LangGraph & Groq
-                </div>
-            </div>
-        </footer>
     </div>
 
     <!-- JS Modules -->
